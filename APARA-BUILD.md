@@ -32,3 +32,29 @@ Host worker polls a sync_file fd; retires the fence when the GPU signals. Safety
 `kMaxTimeouts=10 * kPollTimeoutMs=3000ms` (~30s) "retire as device-lost". Our guest hung
 40+ min, so either the D3D12 fence uses a different path than this bailout, or the host
 reports a false completion. `NPT_DEBUG(FENCE_TRACE)` + `npt_log()` will show which.
+
+## Universal build (for the D3D12 trace / drop-in)
+
+x86_64 slice is required (the D3D12 render worker runs x86_64 under Rosetta to host D3DMetal).
+
+    # x86_64 libepoxy (cross-built; result runs under Rosetta)
+    #   see x64/x86_64-cross.txt ; build libepoxy with --cross-file to x64/prefix
+    PKG_CONFIG_PATH=$PWD/x64/prefix/lib/pkgconfig \
+      meson setup build-x64 --cross-file x64/x86_64-cross.txt -Dneptune=true -Dvenus=false
+    ninja -C build-x64 src/libvirglrenderer.1.dylib
+    # arm64 slice: ninja -C build-neptune src/libvirglrenderer.1.dylib
+    lipo -create -o virglrenderer.1 build-neptune/src/libvirglrenderer.1.dylib build-x64/src/libvirglrenderer.1.dylib
+    install_name_tool -id @rpath/virglrenderer.1.framework/virglrenderer.1 virglrenderer.1
+
+## Instrumentation
+
+`src/neptune/npt_common.c` forces `NPT_DEBUG_FENCE_TRACE` on (UTM builds the QEMU env
+explicitly and does not pass `NPT_DEBUG` through, so env-based enable is impossible in stock UTM).
+
+## Hot-swap into stock UTM does NOT work (code-signing)
+
+QEMU runs with the restricted `com.apple.security.hypervisor` entitlement + library
+validation, so it refuses any lib not covered by UTM's team signature ("different Team IDs").
+Our ad-hoc build is ABI-compatible (it maps; only the signature is rejected) but cannot be
+loaded without re-signing the app (which drops the restricted entitlement). **Test/ship via a
+from-source, Apara-signed VM host**, not by patching stock UTM.

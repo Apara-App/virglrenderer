@@ -26,6 +26,10 @@ void
 npt_debug_init(void)
 {
    npt_debug_flags = debug_get_option_npt_debug_flags();
+   /* APARA: force fence_trace on so the transport-latency split is always
+    * captured in the UTM debug log, independent of NPT_DEBUG env (UTM builds
+    * the QEMU env explicitly and does not pass host vars through). */
+   npt_debug_flags |= NPT_DEBUG_FENCE_TRACE;
 
    /* Clamp to a sane range so a huge value can't suppress dumps. */
    long v = debug_get_option_npt_profile_period_ms_raw();
