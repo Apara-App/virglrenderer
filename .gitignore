@@ -1,1 +1,4 @@
-__pycache__
+build-neptune/
+build-x64/
+x64/
+UTM-virglrenderer.1.ORIG
